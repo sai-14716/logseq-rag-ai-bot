@@ -1,0 +1,9 @@
+{
+  "id": "logseq-ai-chat",
+  "name": "AI Chat for Logseq",
+  "version": "1.0.0",
+  "description": "Chat with your entire Logseq graph using Claude AI. Use /chat command to open the AI chat panel. Answers include [[page links]] and ((block refs)) from your graph.",
+  "author": "Your Name",
+  "icon": "icon.png",
+  "main": "index.js"
+}

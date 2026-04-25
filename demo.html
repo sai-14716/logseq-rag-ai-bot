@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logseq AI Chat — Gemini RAG Preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg:      #1c1c1e;
+  --surface: #141414;
+  --card:    #2c2c2e;
+  --border:  rgba(255,255,255,.08);
+  --text:    #e5e5ea;
+  --sub:     #8e8e93;
+  --muted:   #48484a;
+  --blue:    #4285f4;
+  --dblue:   #1a73e8;
+  --green:   #34a853;
+  --red:     #ea4335;
+  --yellow:  #fbbc04;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--surface);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  height: 100vh; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+/* ── Top bar ── */
+.topbar {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 20px;
+  display: flex; align-items: center; gap: 12px;
+  font-size: 12px; color: var(--sub); flex-shrink: 0;
+}
+.topbar .badge {
+  background: rgba(66,133,244,.15); color: var(--blue);
+  border: 1px solid rgba(66,133,244,.3);
+  padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+.topbar .model-badge {
+  background: rgba(52,168,83,.1); color: var(--green);
+  border: 1px solid rgba(52,168,83,.25);
+  padding: 3px 10px; border-radius: 20px; font-size: 11px;
+}
+
+/* ── Layout ── */
+.layout { flex: 1; display: flex; overflow: hidden; }
+
+/* Sidebar */
+.sidebar {
+  width: 210px; flex-shrink: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  padding: 16px 0; overflow-y: auto;
+}
+.sl { padding: 0 14px 6px; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-top: 12px; }
+.si {
+  padding: 6px 14px; font-size: 12px; color: var(--sub);
+  cursor: pointer; display: flex; align-items: center; gap: 8px;
+  transition: all .1s;
+}
+.si:hover { background: rgba(66,133,244,.07); color: var(--text); }
+.si.active { background: rgba(66,133,244,.1); color: var(--blue); }
+
+/* Editor */
+.editor { flex: 1; position: relative; display: flex; flex-direction: column; }
+.toolbar {
+  height: 42px; background: var(--bg); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 16px; gap: 6px; flex-shrink: 0;
+}
+.tbtn {
+  width: 27px; height: 27px; border-radius: 6px; border: none;
+  background: transparent; color: var(--sub); cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; justify-content: center; transition: all .1s;
+}
+.tbtn:hover { background: var(--card); color: var(--text); }
+.tbtn.ai {
+  background: linear-gradient(135deg,#1a73e8,#4285f4);
+  color: white; box-shadow: 0 2px 8px rgba(66,133,244,.4);
+}
+.tsep { flex: 1; }
+.tsearch {
+  height: 26px; width: 180px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text); font-size: 11px; font-family: inherit;
+  padding: 0 10px; outline: none;
+}
+.tsearch::placeholder { color: var(--muted); }
+
+.page { flex: 1; padding: 44px 60px; overflow-y: auto; }
+.page::-webkit-scrollbar { width: 3px; }
+.page::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+.ptitle {
+  font-family: 'Inter', sans-serif; font-size: 28px; font-weight: 600;
+  color: var(--text); margin-bottom: 24px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--border);
+}
+.blk { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 13px; line-height: 1.7; }
+.bul { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; margin-top: 6px; cursor: pointer; transition: border-color .15s; }
+.bul:hover { border-color: var(--blue); }
+.bct { flex: 1; }
+.ind { padding-left: 22px; }
+.pl  { color: var(--blue); }
+.tg  { color: #a855f7; }
+.cmd { color: var(--blue); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.cmdhint { color: var(--muted); font-size: 12px; }
+
+/* Slash dropdown */
+.slash-dd {
+  position: absolute; top: 210px; left: 76px; z-index: 20;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; width: 270px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.45);
+  animation: gin .25s ease;
+}
+@keyframes gin { from{opacity:0;transform:translateY(-8px)} to{opacity:1} }
+.ddhdr { padding: 7px 12px; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.ddi { padding: 8px 12px; display: flex; gap: 10px; align-items: center; cursor: pointer; transition: background .1s; }
+.ddi:hover, .ddi.on { background: rgba(66,133,244,.1); }
+.ddi-icon { font-size: 16px; width: 22px; text-align: center; }
+.ddi-name { font-size: 12px; color: var(--text); font-weight: 500; }
+.ddi-desc { font-size: 11px; color: var(--sub); }
+
+/* RAG info panel on right */
+.raginfo {
+  width: 240px; flex-shrink: 0;
+  background: var(--bg); border-left: 1px solid var(--border);
+  padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+}
+.rag-section-title { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 6px; }
+.rag-stat { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.rag-stat:last-child { border-bottom: none; }
+.rag-stat-label { color: var(--sub); }
+.rag-stat-value { color: var(--text); font-weight: 500; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.rag-stat-value.green { color: var(--green); }
+.rag-stat-value.blue  { color: var(--blue); }
+
+.flow-step {
+  display: flex; gap: 8px; align-items: flex-start;
+  font-size: 11px; line-height: 1.5; padding: 4px 0;
+}
+.flow-num {
+  width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+  background: rgba(66,133,244,.15); color: var(--blue);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 600; margin-top: 1px;
+}
+.flow-text { color: var(--sub); }
+.flow-text strong { color: var(--text); }
+
+/* ── FAB + Panel ── */
+.g-fab {
+  position: fixed; bottom: 24px; right: 24px; z-index: 100;
+  width: 50px; height: 50px; border-radius: 50%;
+  background: linear-gradient(145deg,#1a73e8,#4285f4);
+  border: none; cursor: pointer; color: white; font-size: 20px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 18px rgba(66,133,244,.45);
+  transition: all .2s cubic-bezier(.34,1.56,.64,1);
+}
+.g-fab:hover { transform: scale(1.1); }
+
+.g-panel {
+  position: fixed; bottom: 86px; right: 24px; z-index: 99;
+  width: 410px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 18px; display: flex; flex-direction: column;
+  box-shadow: 0 24px 64px rgba(0,0,0,.55);
+  overflow: hidden;
+  animation: panelin .3s cubic-bezier(.16,1,.3,1);
+}
+@keyframes panelin { from{opacity:0;transform:translateY(18px) scale(.96)} to{opacity:1;transform:none} }
+
+.g-header {
+  padding: 13px 15px;
+  background: linear-gradient(135deg,#1a73e8,#4285f4);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.g-logo { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; font-size: 16px; color: white; }
+.g-htitle { font-size: 13px; font-weight: 600; color: white; }
+.g-hsub { font-size: 10px; color: rgba(255,255,255,.6); margin-top: 1px; }
+.g-hbtn { width: 27px; height: 27px; border-radius: 7px; border: none; background: rgba(255,255,255,.12); color: white; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+
+.g-ctx {
+  padding: 6px 14px;
+  background: rgba(66,133,244,.06);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px; color: var(--sub);
+  display: flex; align-items: center; gap: 6px;
+}
+.gdot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: gpulse 2.5s infinite; }
+@keyframes gpulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.g-msgs {
+  padding: 13px; display: flex; flex-direction: column; gap: 9px;
+  max-height: 320px; overflow-y: auto; scroll-behavior: smooth;
+}
+.g-msgs::-webkit-scrollbar { width: 3px; }
+.g-msgs::-webkit-scrollbar-thumb { background: rgba(66,133,244,.2); border-radius: 2px; }
+
+.gm { max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.6; word-break: break-word; animation: gmin .2s ease; }
+@keyframes gmin { from{opacity:0;transform:translateY(4px)} to{opacity:1} }
+.gm-u { align-self: flex-end; background: linear-gradient(135deg,#1a73e8,#4285f4); color: white; border-bottom-right-radius: 4px; }
+.gm-a { align-self: flex-start; background: var(--card); color: var(--text); border-bottom-left-radius: 4px; }
+.gm-s { align-self: center; font-size: 11px; color: var(--sub); padding: 2px 0; text-align: center; }
+.gpl { color: var(--blue); background: rgba(66,133,244,.1); border: none; cursor: pointer; padding: 1px 5px; border-radius: 4px; font-size: inherit; font-family: inherit; font-weight: 500; }
+.gbr { color: var(--green); background: rgba(52,168,83,.1); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+.g-srcs { margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.07); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.g-srcl { font-size: 10px; color: var(--muted); }
+.g-sc { font-size: 11px; background: rgba(66,133,244,.1); border: none; color: var(--blue); padding: 2px 7px; border-radius: 20px; cursor: pointer; font-family: inherit; }
+
+.g-thinking { align-self: flex-start; display: flex; align-items: center; gap: 8px; padding: 10px 13px; background: var(--card); border-radius: 14px; border-bottom-left-radius: 4px; }
+.gdots { display: flex; gap: 4px; }
+.gdots span { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); animation: gbounce 1.1s infinite; }
+.gdots span:nth-child(2){animation-delay:.18s} .gdots span:nth-child(3){animation-delay:.36s}
+@keyframes gbounce { 0%,80%,100%{transform:scale(.65);opacity:.4} 40%{transform:scale(1);opacity:1} }
+
+.g-inputrow { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
+.g-inp { flex: 1; background: var(--card); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; outline: none; color: var(--text); padding: 9px 13px; font-size: 13px; font-family: inherit; resize: none; line-height: 1.5; transition: border-color .15s; }
+.g-inp:focus { border-color: var(--blue); }
+.g-inp::placeholder { color: var(--muted); }
+.g-sendbtn { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; border: none; background: linear-gradient(135deg,#1a73e8,#4285f4); color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+.g-sendbtn:hover { transform: scale(1.08); }
+
+.g-actrow { padding: 6px 12px 11px; display: flex; gap: 5px; }
+.g-abtn { flex: 1; padding: 5px 6px; background: transparent; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--sub); font-size: 11px; font-family: inherit; transition: all .15s; }
+.g-abtn:hover { border-color: var(--blue); color: var(--blue); }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); backdrop-filter: blur(6px); z-index: 999; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 36px 42px; min-width: 340px; text-align: center; box-shadow: 0 32px 80px rgba(0,0,0,.6); }
+.modal-icon { font-size: 36px; margin-bottom: 14px; display: block; animation: rhue 3s linear infinite; }
+@keyframes rhue { from{filter:hue-rotate(0deg)} to{filter:hue-rotate(360deg)} }
+.modal-box h3 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.modal-box p  { font-size: 13px; color: var(--sub); margin-bottom: 20px; line-height: 1.5; }
+.prog-track { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+.prog-bar { height: 100%; background: linear-gradient(90deg,#1a73e8,#4285f4,#34a853); background-size: 200%; border-radius: 2px; transition: width .4s; animation: rshim 2s linear infinite; }
+@keyframes rshim { 0%{background-position:200%} 100%{background-position:-200%} }
+.prog-sub { font-size: 11px; color: var(--muted); }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <span class="badge">✦ Logseq AI Chat — Gemini RAG Preview</span>
+  <span class="model-badge">gemini-2.5-pro · text-embedding-004</span>
+  <span style="margin-left:auto">Interactive demo — type in the chat panel to simulate responses</span>
+</div>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sl">Graph</div>
+    <div class="si active">📅 Journals</div>
+    <div class="si">🏠 All Pages</div>
+    <div class="si">🔗 Graph View</div>
+    <div class="sl">Favorites</div>
+    <div class="si">📌 Project Alpha</div>
+    <div class="si">📌 Research Notes</div>
+    <div class="si">📌 Reading List</div>
+    <div class="sl">Recent</div>
+    <div class="si">🗒 2024-01-15</div>
+    <div class="si">🗒 Machine Learning</div>
+    <div class="si">🗒 Book Notes</div>
+    <div class="si">🗒 Team Meeting</div>
+  </div>
+
+  <!-- Editor area -->
+  <div class="editor">
+    <div class="toolbar">
+      <button class="tbtn">←</button>
+      <button class="tbtn">→</button>
+      <button class="tbtn">🏠</button>
+      <input class="tsearch" placeholder="Search…" />
+      <div class="tsep"></div>
+      <button class="tbtn ai" id="toolbar-ai" title="Open Gemini AI Chat">✦</button>
+    </div>
+    <div class="page">
+      <div class="ptitle">January 15, 2024</div>
+
+      <div class="blk"><div class="bul"></div><div class="bct">Morning standup — <span class="pl">[[Project Alpha]]</span> timeline discussion</div></div>
+      <div class="blk ind"><div class="bul"></div><div class="bct">API integration delayed, deadline pushed to Feb 28</div></div>
+      <div class="blk ind"><div class="bul"></div><div class="bct">Action: follow up with <span class="tg">#team</span> on resource allocation</div></div>
+
+      <div class="blk"><div class="bul"></div><div class="bct">Reading <span class="pl">[[Machine Learning]]</span> — gradient descent optimizations for sparse data</div></div>
+      <div class="blk ind"><div class="bul"></div><div class="bct">See also <span class="pl">[[Deep Learning Notes]]</span> and <span class="pl">[[Research Papers]]</span></div></div>
+
+      <div class="blk" style="margin-top:16px">
+        <div class="bul"></div>
+        <div class="bct">/<span class="cmd">chat</span> <span class="cmdhint">← type /chat to open Gemini AI</span></div>
+      </div>
+
+      <!-- Slash command dropdown -->
+      <div class="slash-dd" id="slash-dd">
+        <div class="ddhdr">Commands</div>
+        <div class="ddi on">
+          <span class="ddi-icon">✦</span>
+          <div><div class="ddi-name">chat</div><div class="ddi-desc">Open Gemini AI chat (RAG)</div></div>
+        </div>
+        <div class="ddi">
+          <span class="ddi-icon">📋</span>
+          <div><div class="ddi-name">template</div><div class="ddi-desc">Insert a template</div></div>
+        </div>
+        <div class="ddi">
+          <span class="ddi-icon">📅</span>
+          <div><div class="ddi-name">today</div><div class="ddi-desc">Insert today's date</div></div>
+        </div>
+      </div>
+
+      <div class="blk"><div class="bul"></div><div class="bct"><span class="tg">#todo</span> Review <span class="pl">[[Deep Work]]</span> book notes</div></div>
+      <div class="blk"><div class="bul"></div><div class="bct">Call with <span class="pl">[[Sarah Chen]]</span> at 3pm</div></div>
+    </div>
+  </div>
+
+  <!-- RAG info panel -->
+  <div class="raginfo">
+    <div>
+      <div class="rag-section-title">Index Status</div>
+      <div class="rag-stat"><span class="rag-stat-label">Blocks indexed</span><span class="rag-stat-value green">1,284</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Pages</span><span class="rag-stat-value">47</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Embedding model</span><span class="rag-stat-value blue">004</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Storage</span><span class="rag-stat-value">IndexedDB</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Last indexed</span><span class="rag-stat-value">2m ago</span></div>
+    </div>
+
+    <div>
+      <div class="rag-section-title">Per-Query Flow</div>
+      <div class="flow-step"><div class="flow-num">1</div><div class="flow-text"><strong>Embed</strong> your question</div></div>
+      <div class="flow-step"><div class="flow-num">2</div><div class="flow-text"><strong>Search</strong> 1,284 block vectors</div></div>
+      <div class="flow-step"><div class="flow-num">3</div><div class="flow-text"><strong>Pick</strong> top-10 by cosine sim</div></div>
+      <div class="flow-step"><div class="flow-num">4</div><div class="flow-text"><strong>Send</strong> only those 10 to Gemini</div></div>
+      <div class="flow-step"><div class="flow-num">5</div><div class="flow-text"><strong>Reply</strong> with [[links]] + ((refs))</div></div>
+    </div>
+
+    <div>
+      <div class="rag-section-title">Memory</div>
+      <div class="rag-stat"><span class="rag-stat-label">History turns</span><span class="rag-stat-value blue">6 max</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Context per query</span><span class="rag-stat-value">~10 blocks</span></div>
+      <div class="rag-stat"><span class="rag-stat-label">Full graph sent?</span><span class="rag-stat-value" style="color:var(--green)">Never</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="g-fab" id="g-fab">✦</button>
+
+<!-- Chat Panel -->
+<div class="g-panel" id="g-panel">
+  <div class="g-header">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="g-logo">✦</div>
+      <div><div class="g-htitle">Gemini AI Chat</div><div class="g-hsub">2.5 Pro · RAG · Top-10</div></div>
+    </div>
+    <div style="display:flex;gap:4px">
+      <button class="g-hbtn" title="Re-index">⟳</button>
+      <button class="g-hbtn" id="g-close" title="Close">✕</button>
+    </div>
+  </div>
+
+  <div class="g-ctx">
+    <span class="gdot"></span>
+    1,284 blocks indexed · only top-10 sent per query
+  </div>
+
+  <div class="g-msgs" id="g-msgs">
+    <div class="gm gm-s">✦ 1,284 blocks indexed. Ask anything about your graph!</div>
+    <div class="gm gm-u">What's the status of Project Alpha?</div>
+    <div class="gm gm-a">
+      Based on your <button class="gpl">[[January 15, 2024]]</button> journal, <button class="gpl">[[Project Alpha]]</button> has its deadline pushed to <strong>Feb 28</strong> due to API integration delays.<br><br>
+      From your <button class="gpl">[[Team Meeting]]</button> notes, you flagged a need to follow up on resource allocation. The relevant block <span class="gbr">(( 3a9f12… ))</span> mentions the action item.<br><br>
+      Related: <button class="gpl">[[Project Alpha]]</button> · <button class="gpl">[[Team Resources]]</button>
+      <div class="g-srcs">
+        <span class="g-srcl">Sources</span>
+        <button class="g-sc">[[January 15, 2024]]</button>
+        <button class="g-sc">[[Team Meeting]]</button>
+        <button class="g-sc">[[Project Alpha]]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-inputrow">
+    <textarea id="g-inp" class="g-inp" placeholder="Ask anything about your notes…" rows="1"></textarea>
+    <button class="g-sendbtn" id="g-send">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+  <div class="g-actrow">
+    <button class="g-abtn">🗑 Clear</button>
+    <button class="g-abtn">📄 Chat page</button>
+    <button class="g-abtn">⚙ Settings</button>
+  </div>
+</div>
+
+<!-- Indexing Modal (shown on demand) -->
+<div class="modal-overlay hidden" id="idx-modal">
+  <div class="modal-box">
+    <span class="modal-icon">✦</span>
+    <h3>Indexing Your Graph</h3>
+    <p id="idx-msg">Reading pages…</p>
+    <div class="prog-track"><div class="prog-bar" id="idx-bar" style="width:0%"></div></div>
+    <div class="prog-sub" id="idx-sub"></div>
+  </div>
+</div>
+
+<script>
+  // Demo state
+  let panelVisible = true;
+  let thinking     = false;
+  let demoIdx      = 0;
+
+  // Dismiss slash dropdown
+  setTimeout(() => {
+    const dd = document.getElementById('slash-dd');
+    if (dd) { dd.style.opacity='0'; dd.style.transition='opacity .5s'; setTimeout(()=>dd.remove(),500); }
+  }, 3500);
+
+  // Toggle panel
+  function togglePanel() {
+    panelVisible = !panelVisible;
+    document.getElementById('g-panel').style.display = panelVisible ? 'flex' : 'none';
+    if (panelVisible) setTimeout(()=>document.getElementById('g-inp')?.focus(), 80);
+  }
+  document.getElementById('g-fab').addEventListener('click', togglePanel);
+  document.getElementById('toolbar-ai').addEventListener('click', togglePanel);
+  document.getElementById('g-close').addEventListener('click', togglePanel);
+
+  // Demo responses
+  const demos = [
+    {
+      text: `Your <button class="gpl">[[Machine Learning]]</button> notes cover <strong>gradient descent variants</strong> for sparse data. You also linked this to <button class="gpl">[[Deep Learning Notes]]</button> and <button class="gpl">[[Research Papers]]</button>.<br><br>The block <span class="gbr">(( a1b2c3… ))</span> has your key insight about optimization trade-offs.`,
+      sources: ['[[Machine Learning]]', '[[Deep Learning Notes]]'],
+    },
+    {
+      text: `From <button class="gpl">[[Book Notes]]</button>, your notes on <em>Deep Work</em> emphasize <strong>distraction-free blocks</strong> and scheduling focused sessions. You tagged it as <button class="gpl">[[Productivity System]]</button>.<br><br>Related action in today's journal: <span class="gbr">(( todo-7d2a… ))</span> to review the notes.`,
+      sources: ['[[Book Notes]]', '[[Productivity System]]'],
+    },
+    {
+      text: `<button class="gpl">[[Sarah Chen]]</button> appears in <strong>3 pages</strong>: <button class="gpl">[[Contacts]]</button>, <button class="gpl">[[Project Alpha]]</button> meeting notes, and today's journal. The 3pm call is logged in <button class="gpl">[[January 15, 2024]]</button>.`,
+      sources: ['[[Sarah Chen]]', '[[January 15, 2024]]'],
+    },
+    {
+      text: `Based on your recent journals and <button class="gpl">[[Project Alpha]]</button> notes, your open action items are:<br><br>— Follow up on resource allocation <span class="gbr">(( 3a9f12… ))</span><br>— Review <button class="gpl">[[Deep Work]]</button> book notes<br>— Call <button class="gpl">[[Sarah Chen]]</button> at 3pm<br><br>See <button class="gpl">[[Todo Dashboard]]</button> for the full list.`,
+      sources: ['[[Project Alpha]]', '[[January 15, 2024]]', '[[Todo Dashboard]]'],
+    },
+  ];
+
+  function addMsg(html, cls) {
+    const msgs = document.getElementById('g-msgs');
+    const el   = document.createElement('div');
+    el.className = `gm ${cls}`;
+    el.innerHTML = html;
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function showThinking() {
+    const msgs = document.getElementById('g-msgs');
+    const el   = document.createElement('div');
+    el.id = 'g-th'; el.className = 'g-thinking';
+    el.innerHTML = `<div class="gdots"><span></span><span></span><span></span></div><span style="font-size:11px;color:var(--sub)">Searching graph…</span>`;
+    msgs.appendChild(el);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function hideThinking() {
+    document.getElementById('g-th')?.remove();
+  }
+
+  function handleSend() {
+    const inp  = document.getElementById('g-inp');
+    const text = inp?.value?.trim();
+    if (!text || thinking) return;
+    inp.value = ''; inp.style.height = 'auto';
+    thinking  = true;
+
+    addMsg(text.replace(/</g,'&lt;').replace(/>/g,'&gt;'), 'gm-u');
+    showThinking();
+    document.getElementById('g-send').disabled = true;
+
+    setTimeout(() => {
+      hideThinking();
+      const demo = demos[demoIdx++ % demos.length];
+      let html = demo.text;
+      if (demo.sources?.length) {
+        html += `<div class="g-srcs"><span class="g-srcl">Sources</span>${demo.sources.map(s=>`<button class="g-sc">${s}</button>`).join('')}</div>`;
+      }
+      addMsg(html, 'gm-a');
+      thinking = false;
+      document.getElementById('g-send').disabled = false;
+    }, 1200 + Math.random() * 700);
+  }
+
+  document.getElementById('g-send').addEventListener('click', handleSend);
+  document.getElementById('g-inp').addEventListener('keydown', e => {
+    if (e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleSend();}
+  });
+  document.getElementById('g-inp').addEventListener('input', function(){
+    this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,120)+'px';
+  });
+
+  // Show indexing modal demo
+  let modalShown = false;
+  document.querySelector('.g-hbtn[title="Re-index"]')?.addEventListener('click', () => {
+    if (modalShown) return;
+    modalShown = true;
+    const modal = document.getElementById('idx-modal');
+    modal.classList.remove('hidden');
+    const phases = [
+      {w:5,  msg:'Reading pages…',          sub:'12 / 47'},
+      {w:25, msg:'Reading pages…',          sub:'24 / 47'},
+      {w:45, msg:'Embedding blocks…',       sub:'256 / 1284'},
+      {w:65, msg:'Embedding blocks…',       sub:'642 / 1284'},
+      {w:82, msg:'Embedding blocks…',       sub:'1024 / 1284'},
+      {w:95, msg:'Storing to IndexedDB…',   sub:'1284 / 1284'},
+      {w:100,msg:'Done — 1,284 blocks ✓',   sub:''},
+    ];
+    let i = 0;
+    const step = () => {
+      if (i >= phases.length) {
+        setTimeout(() => { modal.style.opacity='0'; modal.style.transition='opacity .4s'; setTimeout(()=>{ modal.classList.add('hidden'); modal.style.opacity=''; modalShown=false; },420); }, 800);
+        return;
+      }
+      const p = phases[i++];
+      document.getElementById('idx-bar').style.width = p.w+'%';
+      document.getElementById('idx-msg').textContent = p.msg;
+      document.getElementById('idx-sub').textContent = p.sub;
+      setTimeout(step, 380);
+    };
+    step();
+  });
+</script>
+</body>
+</html>
